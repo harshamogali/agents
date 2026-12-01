@@ -1,0 +1,28 @@
+[project]
+name = "aws-guardrail-agent"
+version = "0.1.0"
+description = "LangGraph agent that watches the AWS What's New feed and writes NIST 800-53 mapped security guardrails for new services and resources."
+requires-python = ">=3.11"
+dependencies = [
+  "anthropic>=2.15,<3",
+  "langgraph>=1.2,<2",
+  "feedparser>=6.0,<7",
+  "pydantic>=2.10,<3",
+  "PyYAML>=6.0,<7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+guardrail-agent = "guardrail_agent.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["guardrail_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

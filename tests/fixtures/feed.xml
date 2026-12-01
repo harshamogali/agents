@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Recent Announcements</title>
+    <link>https://aws.amazon.com/about-aws/whats-new/recent/</link>
+    <description>Test feed</description>
+    <item>
+      <guid isPermaLink="false">guid-new-service</guid>
+      <title>Introducing Amazon Example Vault</title>
+      <link>https://aws.amazon.com/about-aws/whats-new/2099/01/introducing-amazon-example-vault/</link>
+      <description>&lt;p&gt;Amazon Example Vault is a new service that stores widgets.&lt;/p&gt;</description>
+      <category>general:products/amazon-example-vault</category>
+      <pubDate>{PUBDATE}</pubDate>
+    </item>
+    <item>
+      <guid isPermaLink="false">guid-region</guid>
+      <title>Amazon S3 is now available in a new region</title>
+      <link>https://aws.amazon.com/about-aws/whats-new/2099/01/s3-region/</link>
+      <description>Region expansion.</description>
+      <pubDate>{PUBDATE}</pubDate>
+    </item>
+    <item>
+      <guid isPermaLink="false">guid-old</guid>
+      <title>Introducing an old service</title>
+      <link>https://aws.amazon.com/about-aws/whats-new/2001/01/old/</link>
+      <description>Too old for the lookback window.</description>
+      <pubDate>Mon, 01 Jan 2001 00:00:00 +0000</pubDate>
+    </item>
+  </channel>
+</rss>

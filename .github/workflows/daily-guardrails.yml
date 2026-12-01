@@ -1,0 +1,64 @@
+name: Daily AWS guardrails
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # 07:00 UTC daily
+  workflow_dispatch:
+    inputs:
+      max_items:
+        description: Max feed items to process
+        default: "25"
+      lookback_days:
+        description: Only items published in the last N days
+        default: "2"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-guardrails
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt pytest
+
+      - run: python -m pytest -q
+
+      - name: Run guardrail agent
+        id: agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GUARDRAIL_AGENT_MAX_ITEMS: ${{ inputs.max_items || '25' }}
+          GUARDRAIL_AGENT_LOOKBACK_DAYS: ${{ inputs.lookback_days || '2' }}
+        # Partial failures exit 1 but still write successful guardrails; open the PR either way.
+        run: python -m guardrail_agent | tee summary.json
+        continue-on-error: true
+
+      - name: Open pull request for review
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: guardrails/daily
+          delete-branch: true
+          add-paths: |
+            guardrails/**
+            state/processed_items.json
+          commit-message: "guardrails: daily update from AWS What's New"
+          title: "Guardrails: daily update from AWS What's New"
+          body-path: summary.json
+          labels: guardrails
+
+      - name: Fail if the agent reported errors
+        if: steps.agent.outcome == 'failure'
+        run: exit 1
