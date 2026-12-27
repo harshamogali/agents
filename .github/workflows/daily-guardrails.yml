@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  id-token: write # lets the job request a GitHub OIDC token to sign in to the Claude API
 
 concurrency:
   group: daily-guardrails
@@ -39,11 +40,29 @@ jobs:
       - name: Run guardrail agent
         id: agent
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Workload identity federation: no API key. These IDs are not secrets.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01QRVy36JfZi6KQRLATaE5Cu
+          ANTHROPIC_ORGANIZATION_ID: 7034b749-8401-4327-ab01-9c7ad0522d55
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_0114yGWQCrdqLmV5HswUCVbD
+          ANTHROPIC_WORKSPACE_ID: wrkspc_013e5bTd4B7TbsiZfvaTiJ8m
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity-token
           GUARDRAIL_AGENT_MAX_ITEMS: ${{ inputs.max_items || '25' }}
           GUARDRAIL_AGENT_LOOKBACK_DAYS: ${{ inputs.lookback_days || '2' }}
         # Partial failures exit 1 but still write successful guardrails; open the PR either way.
-        run: python -m guardrail_agent | tee summary.json
+        shell: bash # adds pipefail, so an agent failure is not hidden by tee
+        run: |
+          fetch_token() {
+            curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+              | jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" \
+              && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          umask 077
+          fetch_token
+          # GitHub tokens last about 5 minutes; keep the file fresh so long runs can renew access.
+          (while sleep 200; do fetch_token || true; done) &
+          trap "kill $! 2>/dev/null || true" EXIT
+          python -m guardrail_agent | tee summary.json
         continue-on-error: true
 
       - name: Open pull request for review

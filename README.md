@@ -107,8 +107,8 @@ written.
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | (required) | Claude API key |
-| `GUARDRAIL_AGENT_MODEL` | `claude-opus-5-5` | Claude model |
+| `ANTHROPIC_API_KEY` | (local runs only) | Claude API key; the GitHub workflow signs in without one |
+| `GUARDRAIL_AGENT_MODEL` | `claude-sonnet-5-6` | Claude model |
 | `GUARDRAIL_AGENT_MAX_ITEMS` | `25` | Max feed items per run |
 | `GUARDRAIL_AGENT_LOOKBACK_DAYS` | `2` | Ignore older items (`0` = no limit) |
 | `GUARDRAIL_AGENT_MAX_ATTEMPTS` | `3` | Generate/validate attempts per resource |
@@ -123,8 +123,9 @@ caching on the system prompts, and server-side refusal fallbacks (`fallbacks: "d
 
 `.github/workflows/daily-guardrails.yml` runs at 07:00 UTC. It runs the tests, runs the agent, and
 opens a pull request on `guardrails/daily` with the new guardrails and updated state, so a person
-reviews every guardrail before it merges. Add an `ANTHROPIC_API_KEY` repository secret, and allow
-Actions to create pull requests (Settings → Actions → General).
+reviews every guardrail before it merges. The workflow signs in to the Claude API with
+[workload identity federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions),
+so no API key secret is needed. Allow Actions to create pull requests (Settings → Actions → General).
 
 ## Tests
 

@@ -21,7 +21,7 @@ def _env_bool(name: str, default: bool) -> bool:
 @dataclass(frozen=True)
 class Settings:
     feed_url: str = field(default_factory=lambda: os.getenv("AWS_WHATS_NEW_FEED_URL", DEFAULT_FEED_URL))
-    model: str = field(default_factory=lambda: os.getenv("GUARDRAIL_AGENT_MODEL", "claude-opus-5-5"))
+    model: str = field(default_factory=lambda: os.getenv("GUARDRAIL_AGENT_MODEL", "claude-sonnet-5-6"))
     guardrails_dir: Path = field(
         default_factory=lambda: Path(os.getenv("GUARDRAIL_AGENT_OUTPUT_DIR", REPO_ROOT / "guardrails"))
     )

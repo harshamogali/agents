@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--feed", help="Feed URL or local RSS file (default: AWS What's New feed)")
     p.add_argument("--max-items", type=int, help="Max new feed items to process this run")
     p.add_argument("--lookback-days", type=int, help="Only consider items published in the last N days (0 = no limit)")
-    p.add_argument("--model", help="Claude model id (default: claude-opus-5-5)")
+    p.add_argument("--model", help="Claude model id (default: claude-sonnet-5-6)")
     p.add_argument("--no-research", action="store_true", help="Skip the web research step")
     p.add_argument("--dry-run", action="store_true", help="Triage and plan only; write nothing")
     p.add_argument("--reprocess", action="store_true", help="Ignore the processed-items state file")

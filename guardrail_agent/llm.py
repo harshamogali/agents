@@ -49,7 +49,7 @@ def _item_block(item: FeedItem) -> str:
 
 
 class AnthropicGuardrailLLM:
-    def __init__(self, model: str = "claude-opus-5-5", web_research: bool = True, client: anthropic.Anthropic | None = None):
+    def __init__(self, model: str = "claude-sonnet-5-6", web_research: bool = True, client: anthropic.Anthropic | None = None):
         self.model = model
         self.web_research = web_research
         self.client = client or anthropic.Anthropic()
