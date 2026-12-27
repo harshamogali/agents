@@ -1,0 +1,11 @@
+{
+  "items": {
+    "d685c9b05ab9762c267b92c52bcd9517ad205033": {
+      "title": "Amazon SQS now supports up to 100 message attributes",
+      "status": "skipped",
+      "detail": "other: This raises the per-message attribute limit from 10 to 100, a quota increase using existing APIs. It adds no new resource type and does not change encryption, networking, access, identity or logging.",
+      "outputs": [],
+      "processed_at": "2026-12-27T23:31:49+00:00"
+    }
+  }
+}
