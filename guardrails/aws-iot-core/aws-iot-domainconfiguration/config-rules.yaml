@@ -1,0 +1,193 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Detective guardrails (AWS Config rules) for AWS::IoT::DomainConfiguration
+Resources:
+  IotdcApprovedTlsPolicy:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-approved-tls-policy
+      Description: Domain configuration uses an approved TLS security policy. Verify that Config records this resource type
+        and the property paths.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: CUSTOM_POLICY
+        SourceDetails:
+        - EventSource: aws.config
+          MessageType: ConfigurationItemChangeNotification
+        - EventSource: aws.config
+          MessageType: OversizedConfigurationItemChangeNotification
+        CustomPolicyDetails:
+          PolicyRuntime: guard-2.x.x
+          PolicyText: |-
+            rule iotdc_approved_tls_policy when resourceType == 'AWS::IoT::DomainConfiguration' {
+              configuration.TlsConfig.SecurityPolicy IN ['IoTSecurityPolicy_TLS13_1_3_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_10', 'IoTSecurityPolicy_TLS12_1_2_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_01']
+              << Set an approved TLS 1.2 or higher security policy >>
+            }
+  IotdcAcmCertificateExpiration:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-acm-certificate-expiration
+      Description: ACM certificates, including IoT server certificates, are not close to expiry.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      InputParameters:
+        daysToExpiration: '30'
+      Source:
+        Owner: AWS
+        SourceIdentifier: ACM_CERTIFICATE_EXPIRATION_CHECK
+  IotdcKmsKeyRotation:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-kms-key-rotation
+      Description: Customer managed symmetric KMS keys have automatic rotation enabled.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: AWS
+        SourceIdentifier: CMK_BACKING_KEY_ROTATION_ENABLED
+  IotdcStrongAuthentication:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-strong-authentication
+      Description: Domain configuration sets an approved authentication type and an explicit application protocol. Verify
+        that Config records this resource type.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: CUSTOM_POLICY
+        SourceDetails:
+        - EventSource: aws.config
+          MessageType: ConfigurationItemChangeNotification
+        - EventSource: aws.config
+          MessageType: OversizedConfigurationItemChangeNotification
+        CustomPolicyDetails:
+          PolicyRuntime: guard-2.x.x
+          PolicyText: |-
+            rule iotdc_strong_authentication when resourceType == 'AWS::IoT::DomainConfiguration' {
+              configuration.AuthenticationType IN ['AWS_X509', 'AWS_SIGV4', 'CUSTOM_AUTH_X509'] << Use an approved authentication type >>
+              configuration.ApplicationProtocol IN ['SECURE_MQTT', 'MQTT_WSS', 'HTTPS'] << Set an explicit application protocol >>
+            }
+  IotdcAuthorizerOverrideDisabled:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-authorizer-override-disabled
+      Description: Custom authentication has a pinned default authorizer with override disabled. Verify that Config records
+        this resource type.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: CUSTOM_POLICY
+        SourceDetails:
+        - EventSource: aws.config
+          MessageType: ConfigurationItemChangeNotification
+        - EventSource: aws.config
+          MessageType: OversizedConfigurationItemChangeNotification
+        CustomPolicyDetails:
+          PolicyRuntime: guard-2.x.x
+          PolicyText: |-
+            rule iotdc_authorizer_override_disabled when resourceType == 'AWS::IoT::DomainConfiguration' {
+              when configuration.AuthorizerConfig exists or
+                   configuration.AuthenticationType IN ['CUSTOM_AUTH', 'CUSTOM_AUTH_X509'] {
+                configuration.AuthorizerConfig.DefaultAuthorizerName exists << Set a default authorizer >>
+                configuration.AuthorizerConfig.AllowAuthorizerOverride == false << Disable authorizer override >>
+              }
+            }
+  IotdcLambdaNotPublic:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-lambda-not-public
+      Description: Lambda functions, including IoT authorizer, callback and OCSP functions, do not allow public access.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: AWS
+        SourceIdentifier: LAMBDA_FUNCTION_PUBLIC_ACCESS_PROHIBITED
+  IotdcIotDataVpcEndpoint:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-iot-data-vpc-endpoint
+      Description: VPCs have an IoT data plane interface endpoint. Scope to VPCs hosting IoT clients.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      InputParameters:
+        serviceName: iot.data
+      Source:
+        Owner: AWS
+        SourceIdentifier: SERVICE_VPC_ENDPOINT_ENABLED
+  IotdcMultiRegionCloudtrail:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-multi-region-cloudtrail
+      Description: A multi-Region CloudTrail trail is enabled.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: AWS
+        SourceIdentifier: MULTI_REGION_CLOUD_TRAIL_ENABLED
+  IotdcCloudtrailLogValidation:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-cloudtrail-log-validation
+      Description: CloudTrail log file validation is enabled.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: AWS
+        SourceIdentifier: CLOUD_TRAIL_LOG_FILE_VALIDATION_ENABLED
+  IotdcLogGroupRetention:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-log-group-retention
+      Description: The IoT service log group retains logs for at least 365 days.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      InputParameters:
+        LogGroupNames: AWSIotLogsV2
+        MinRetentionTime: '365'
+      Source:
+        Owner: AWS
+        SourceIdentifier: CW_LOGGROUP_RETENTION_PERIOD_CHECK
+  IotdcLogGroupEncrypted:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-log-group-encrypted
+      Description: CloudWatch log groups, including IoT service logs, are encrypted with a KMS key.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: AWS
+        SourceIdentifier: CLOUDWATCH_LOG_GROUP_ENCRYPTED
+  IotdcRequiredTags:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: iotdc-required-tags
+      Description: Domain configuration has owner and data-classification tags. Verify that Config records this resource type
+        and the tag path.
+      Scope:
+        ComplianceResourceTypes:
+        - AWS::IoT::DomainConfiguration
+      Source:
+        Owner: CUSTOM_POLICY
+        SourceDetails:
+        - EventSource: aws.config
+          MessageType: ConfigurationItemChangeNotification
+        - EventSource: aws.config
+          MessageType: OversizedConfigurationItemChangeNotification
+        CustomPolicyDetails:
+          PolicyRuntime: guard-2.x.x
+          PolicyText: |-
+            rule iotdc_required_tags when resourceType == 'AWS::IoT::DomainConfiguration' {
+              some configuration.Tags[*].Key == 'owner' << Add the owner tag >>
+              some configuration.Tags[*].Key == 'data-classification' << Add the data-classification tag >>
+            }

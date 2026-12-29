@@ -1,5 +1,21 @@
 {
   "items": {
+    "947806933099818edb47adca5e3a3ef53d455f8b": {
+      "title": "AWS Quick brings Flows automation, research, upgraded agents, and a new web experience to AWS GovCloud (US-West)",
+      "status": "skipped",
+      "detail": "region_expansion: This extends existing Quick capabilities (Flows, research, upgraded agents, web experience) to AWS GovCloud (US-West), with no new service, resource type or security control announced. If GovCloud enablement is newly approved in your organization, confirm existing Quick guardrails cover it, including the Microsoft 365 GCC High connectivity.",
+      "outputs": [],
+      "processed_at": "2026-12-29T15:35:13+00:00"
+    },
+    "6daf699d73de2267209addf588bd7c73e2f8f339": {
+      "title": "AWS IoT Core now supports P-384 server certificates for custom domains",
+      "status": "guardrails_generated",
+      "detail": "AWS IoT Core custom domains now accept ECDSA P-384 server certificates, which changes the TLS security options for device connections. Guardrails for domain configurations should be reviewed for approved certificate key algorithms.",
+      "outputs": [
+        "guardrails/aws-iot-core/aws-iot-domainconfiguration"
+      ],
+      "processed_at": "2026-12-29T15:35:13+00:00"
+    },
     "d685c9b05ab9762c267b92c52bcd9517ad205033": {
       "title": "Amazon SQS now supports up to 100 message attributes",
       "status": "skipped",
