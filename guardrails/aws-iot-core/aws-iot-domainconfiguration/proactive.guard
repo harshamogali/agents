@@ -1,0 +1,59 @@
+let resources = Resources.*[ Type == 'AWS::IoT::DomainConfiguration' ]
+
+let custom_domains = Resources.*[
+  Type == 'AWS::IoT::DomainConfiguration'
+  Properties.DomainName exists
+]
+
+let authorizer_domains = Resources.*[
+  Type == 'AWS::IoT::DomainConfiguration'
+  Properties.AuthorizerConfig exists or
+  Properties.AuthenticationType IN ['CUSTOM_AUTH', 'CUSTOM_AUTH_X509']
+]
+
+let protected_domains = Resources.*[
+  Type == 'AWS::IoT::DomainConfiguration'
+  Properties.Tags[ Key == 'protected'
+                   Value == 'true' ] !empty
+]
+
+rule IOTDC_01 when %resources !empty {
+  %resources.Properties.TlsConfig.SecurityPolicy IN ['IoTSecurityPolicy_TLS13_1_3_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_10', 'IoTSecurityPolicy_TLS12_1_2_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_01']
+  << IOTDC.01: set TlsConfig.SecurityPolicy to an approved TLS 1.2 or higher policy >>
+}
+
+rule IOTDC_02 when %custom_domains !empty {
+  %custom_domains.Properties.ServerCertificateArns !empty
+  << IOTDC.02: custom domains must reference an ACM server certificate >>
+}
+
+rule IOTDC_09 when %resources !empty {
+  %resources.Properties.AuthenticationType IN ['AWS_X509', 'AWS_SIGV4', 'CUSTOM_AUTH_X509']
+  << IOTDC.09: set AuthenticationType to an approved value >>
+  %resources.Properties.ApplicationProtocol IN ['SECURE_MQTT', 'MQTT_WSS', 'HTTPS']
+  << IOTDC.09: set an explicit ApplicationProtocol >>
+}
+
+rule IOTDC_10 when %authorizer_domains !empty {
+  %authorizer_domains.Properties.AuthorizerConfig.DefaultAuthorizerName exists
+  << IOTDC.10: set a default authorizer >>
+  %authorizer_domains.Properties.AuthorizerConfig.AllowAuthorizerOverride == false
+  << IOTDC.10: set AllowAuthorizerOverride to false >>
+}
+
+rule IOTDC_17 when %custom_domains !empty {
+  %custom_domains.Properties.DomainName == /\.iot\.example\.com$/
+  << IOTDC.17: DomainName must be in an approved organization DNS zone >>
+}
+
+rule IOTDC_22 when %protected_domains !empty {
+  %protected_domains.DeletionPolicy == 'Retain'
+  << IOTDC.22: protected domain configurations must set DeletionPolicy Retain >>
+}
+
+rule IOTDC_24 when %resources !empty {
+  %resources {
+    some Properties.Tags[*].Key == 'owner' << IOTDC.24: add the owner tag >>
+    some Properties.Tags[*].Key == 'data-classification' << IOTDC.24: add the data-classification tag >>
+  }
+}

@@ -1,0 +1,685 @@
+{
+  "generated_at": "2026-12-29T15:35:13+00:00",
+  "service_slug": "aws-iot-core",
+  "sources": [
+    {
+      "guid": "6daf699d73de2267209addf588bd7c73e2f8f339",
+      "title": "AWS IoT Core now supports P-384 server certificates for custom domains",
+      "link": "https://aws.amazon.com/about-aws/whats-new/2026/12/aws-iot-core-p384-custom-domain/",
+      "published": "2026-12-28T18:31:00+00:00",
+      "summary": "AWS IoT Core now supports server certificates that use the Elliptic Curve Digital Signature Algorithm (ECDSA) P-384 keys for custom domains . With custom domains, your devices connect to AWS IoT Core through a domain name you own, using a server certificate you provide. P-384 certificates improve the security posture of your custom domains, helping you better protect device connections and meet security and compliance requirements that call for P-384. When your devices or other clients connect to an AWS IoT Core endpoint over TLS, AWS IoT Core presents a certificate chain that the devices use to verify that they're communicating with AWS IoT Core and not a server impersonating it. Until now, custom domains have accepted server certificates with RSA 2048 and ECDSA P-256 keys, which provide 112-bit and 128-bit security strength respectively. The newly added P-384 certificates offer 192-bit security strength for stronger protection of your device connections. You can get started by creating a domain configuration with an ECDSA P-384 certificate from AWS Certificate Manager (ACM). Before you switch, confirm that the TLS libraries on your devices support P-384. Support for P-384 server certificates for custom domains is available in all AWS Regions where AWS IoT Core is available, at no additional cost. To learn more, see Creating and configuring customer managed domains in the AWS IoT Core Developer Guide.",
+      "categories": [
+        "marketing:marchitecture/internet-of-things",
+        "marketing:marchitecture/security-identity-and-compliance"
+      ]
+    }
+  ],
+  "attempts": 1,
+  "guardrails": {
+    "service_name": "AWS IoT Core",
+    "resource_type": "AWS::IoT::DomainConfiguration",
+    "resource_display_name": "IoT Core domain configuration",
+    "summary": "A domain configuration sets the domain name, server certificate, TLS security policy, protocol and authentication behavior that devices meet when they connect to AWS IoT Core. The main risks are weak TLS or authentication settings, device-selectable authorizers, expired or invalid server certificates, unapproved domain names and an internet-reachable endpoint that this resource cannot switch off. IAM offers no verified condition keys for TLS or authentication settings, so those rely on restricted deployment roles, template checks and detective rules.",
+    "applicability": {
+      "supports_customer_managed_kms_key": true,
+      "supports_vpc_endpoint": true,
+      "supports_vpc_attachment": false,
+      "can_be_publicly_accessible": true,
+      "notes": "Before deployment: (1) Replace the SCP and Guard placeholders (IoTPlatformDeploy* role, *.iot.example.com, approved Regions, tag keys). Unreplaced values will block legitimate changes. (2) Confirm that AWS Config records AWS::IoT::DomainConfiguration and check the property casing in a sample configuration item. If the type is not recorded, the custom rules never evaluate; use a scheduled Lambda-based rule calling ListDomainConfigurations and DescribeDomainConfiguration instead. (3) CMK support is not a property of this resource. It relies on the account and Region IoT Core encryption configuration, and it is unverified whether that covers domain configuration data. ACM certificate private keys are protected by ACM, not by your CMK. (4) The data endpoint has no verified setting to remove internet reachability. VPC endpoints use com.amazonaws.<region>.iot.data (China: cn.com.amazonaws.<region>.iot.data), IoT Core does not support endpoint policies, and FIPS VPC endpoint support is limited to the control plane. (5) P-384 server certificates are supported for custom domains per the 2026-12-28 announcement; the developer guide copy retrieved earlier lists only RSA_2048 and EC_prime256v1. (6) Logging, at-rest encryption, Device Defender and GuardDuty guidance was not researched against current documentation; verify those controls. No Security Hub control or AWS managed Config rule specific to this type was found, and the Config rule list was only partly reviewed."
+    },
+    "controls": [
+      {
+        "control_id": "IOTDC.01",
+        "title": "Approved TLS security policy",
+        "category": "encryption_in_transit",
+        "status": "enforced",
+        "severity": "critical",
+        "requirement": "Every domain configuration must explicitly set a security policy whose minimum version is TLS 1.2 or higher.",
+        "rationale": "Legacy policies allow TLS 1.0 and 1.1. Relying on defaults leaves the protocol floor implicit and can leave older configurations without TLS 1.3.",
+        "nist_800_53": [
+          "SC-8",
+          "SC-8(1)",
+          "SC-13",
+          "SC-23",
+          "CM-6"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "proactive_cfn_guard"
+        ],
+        "implementation_notes": "Set TlsConfig.SecurityPolicy to IoTSecurityPolicy_TLS13_1_2_2022_10, TLS13_1_3_2022_10 (not in GovCloud; TLS 1.3 only), TLS12_1_2_2022_10, or TLS13_1_2_2022_01 (GovCloud FIPS default; confirm its versions in the docs). Never use TLS12_1_0_2016_01 or TLS12_1_0_2015_01. IoT Core endpoints require TLS. No service condition key for the policy was found, so an SCP cannot check its value."
+      },
+      {
+        "control_id": "IOTDC.02",
+        "title": "Managed and valid server certificate",
+        "category": "encryption_in_transit",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Custom domains must use an ACM certificate from an approved CA, and it must stay valid and be renewed before expiry.",
+        "rationale": "An expired or wrong certificate breaks server authentication. If a replacement certificate is invalid, IoT Core keeps serving the last valid one, which can hide the failure until it expires.",
+        "nist_800_53": [
+          "SC-8(1)",
+          "SC-12",
+          "SC-17",
+          "SC-23",
+          "IA-5(2)"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "proactive_cfn_guard",
+          "manual_process"
+        ],
+        "implementation_notes": "Set ServerCertificateArns (maximum 1). The certificate needs the serverAuth extended key usage, a chain depth of 5 or less and a chain of 16 KB or less. Private CA or self-signed certificates also need ValidationCertificateArn referencing a public ACM certificate. Monitor the server certificate status returned by DescribeDomainConfiguration and the ACM DaysToExpiry metric. Imported certificates do not renew automatically. A new configuration's certificate can take up to 60 minutes to propagate."
+      },
+      {
+        "control_id": "IOTDC.03",
+        "title": "Server certificate key algorithm",
+        "category": "key_management",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "Server certificates must use ECDSA P-384, ECDSA P-256 or RSA 2048, with P-384 required where the data classification or compliance regime calls for 192-bit security strength.",
+        "rationale": "P-384 gives 192-bit security strength, compared with 128-bit for P-256 and 112-bit for RSA 2048. Devices whose TLS libraries lack P-384 will fail to connect, so it must be tested before adoption.",
+        "nist_800_53": [
+          "SC-12",
+          "SC-13",
+          "SC-17"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "The algorithm is chosen on the ACM certificate (KeyAlgorithm EC_secp384r1, EC_prime256v1 or RSA_2048), not on this resource. Check it with acm:DescribeCertificate for each ARN in ServerCertificateArns. ACM reimport is not expected to allow a change of key algorithm (verify), so moving to P-384 would need a new ARN. ServerCertificateArns forces CloudFormation replacement, and a fixed DomainConfigurationName or reused DomainName may block it. Rehearse the migration and device cutover in non-production."
+      },
+      {
+        "control_id": "IOTDC.04",
+        "title": "OCSP stapling for server certificates",
+        "category": "service_specific",
+        "status": "enforced",
+        "severity": "low",
+        "requirement": "Enable OCSP stapling where the issuing CA provides an OCSP responder and device clients can consume it.",
+        "rationale": "Stapling lets devices detect a revoked server certificate without contacting the CA themselves. Not every CA publishes OCSP, so a blanket deployment gate is unsafe.",
+        "nist_800_53": [
+          "SC-17",
+          "SC-23",
+          "IA-5(2)"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Set ServerCertificateConfig.EnableOCSPCheck to true. For private responders, use OcspLambdaArn and, where needed, OcspAuthorizedResponderArn. Confirm that the certificate's CA supports OCSP before enabling, and record exceptions."
+      },
+      {
+        "control_id": "IOTDC.05",
+        "title": "Device TLS client hygiene",
+        "category": "vulnerability_and_patch_management",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "Device TLS stacks must be patchable, send SNI matching the domain name, validate the server chain and hostname, and support the approved TLS policy and certificate algorithm.",
+        "rationale": "Server settings protect only clients that validate them. Without matching SNI the domain configuration does not apply to the connection.",
+        "nist_800_53": [
+          "SI-2",
+          "RA-5",
+          "SC-8(1)",
+          "SC-23",
+          "CM-8"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Track firmware and TLS library versions per device model. Test each fleet before changing TlsConfig or the certificate algorithm. Prohibit disabled certificate verification in device code."
+      },
+      {
+        "control_id": "IOTDC.06",
+        "title": "Customer managed KMS key for IoT Core data",
+        "category": "encryption_at_rest_cmk",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Every account and Region that hosts a domain configuration must set IoT Core encryption at rest to a customer managed KMS key.",
+        "rationale": "A customer managed key gives control over key policy, rotation, revocation and audit. The domain configuration has no KMS property, so this is set at account level.",
+        "nist_800_53": [
+          "SC-28",
+          "SC-28(1)",
+          "SC-12",
+          "SC-13"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Use the IoT Core encryption configuration (AWS::IoT::EncryptionConfiguration; expected properties EncryptionType, KmsKeyArn, KmsAccessRoleArn). These properties and the related API actions are unverified, so confirm them before adding template rules or an SCP that restricts changes. Audit each Region with the DescribeEncryptionConfiguration API, and confirm which data types are covered."
+      },
+      {
+        "control_id": "IOTDC.07",
+        "title": "KMS key rotation and scoped key policy",
+        "category": "key_management",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "The CMK used by IoT Core must have automatic rotation enabled and a key policy limited to designated administrators and the IoT access role or service.",
+        "rationale": "A broad key policy undermines CMK control, and a disabled or deleted key can disrupt IoT Core operations.",
+        "nist_800_53": [
+          "SC-12",
+          "SC-12(1)",
+          "AC-6"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "manual_process"
+        ],
+        "implementation_notes": "Enable EnableKeyRotation on the symmetric key. Separate key administrators from key users, avoid wildcard principals, and alarm on kms:DisableKey and kms:ScheduleKeyDeletion events. Take the required service principal and grants from the current IoT Core encryption documentation."
+      },
+      {
+        "control_id": "IOTDC.08",
+        "title": "Protect private keys and authentication secrets",
+        "category": "secrets_management",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Server private keys must be held only in ACM, and authorizer, callback and OCSP secrets must be held in Secrets Manager, never in templates, source code or plaintext environment variables.",
+        "rationale": "A leaked server key allows impersonation of the endpoint, and leaked authorizer secrets allow forged device identities.",
+        "nist_800_53": [
+          "IA-5",
+          "IA-5(7)",
+          "SC-12",
+          "SC-28"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Reference certificates only by ARN. Delete local copies of imported private keys or keep them in an approved vault or HSM. Encrypt Secrets Manager secrets with a CMK and run secret scanning on IaC repositories."
+      },
+      {
+        "control_id": "IOTDC.09",
+        "title": "Explicit strong authentication and protocol",
+        "category": "authentication_and_identity",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Set AuthenticationType to AWS_X509, AWS_SIGV4 or CUSTOM_AUTH_X509 and set an explicit ApplicationProtocol. CUSTOM_AUTH without client certificates and DEFAULT require an approved exception.",
+        "rationale": "Certificate or SigV4 authentication avoids shared or long-lived passwords and tokens. Explicit values remove ambiguity about how a client is authenticated.",
+        "nist_800_53": [
+          "IA-2",
+          "IA-3",
+          "IA-5",
+          "IA-5(2)",
+          "AC-17",
+          "CM-7"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "proactive_cfn_guard"
+        ],
+        "implementation_notes": "ApplicationProtocol is SECURE_MQTT, MQTT_WSS or HTTPS. Verify which protocol and authentication combinations are valid. Use one unique X.509 certificate per device, and only temporary IAM credentials for AWS_SIGV4. Changing these on a live domain can disconnect devices, so migrate legacy fleets first. Manage approved exceptions through Config rule resource exceptions and a reviewed Guard suppression."
+      },
+      {
+        "control_id": "IOTDC.10",
+        "title": "Pin the custom authorizer",
+        "category": "authentication_and_identity",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Where custom authentication is configured, set a default authorizer and disable authorizer override.",
+        "rationale": "With override allowed, a client can select a different, possibly weaker or test, authorizer in the account.",
+        "nist_800_53": [
+          "IA-2",
+          "AC-3",
+          "CM-6",
+          "CM-7"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "proactive_cfn_guard"
+        ],
+        "implementation_notes": "Set AuthorizerConfig.DefaultAuthorizerName and AuthorizerConfig.AllowAuthorizerOverride to false. On the referenced AWS::IoT::Authorizer, keep SigningDisabled false, configure TokenSigningPublicKeys, and remove unused or inactive authorizers."
+      },
+      {
+        "control_id": "IOTDC.11",
+        "title": "Harden referenced Lambda functions",
+        "category": "resource_policy_hardening",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Authorizer, client certificate callback and OCSP Lambda functions must be approved, owned within the organization and invocable only by the intended IoT resource.",
+        "rationale": "These functions take part in authentication and certificate decisions. A public or cross-account invoke permission or unreviewed code can compromise every connection.",
+        "nist_800_53": [
+          "AC-3",
+          "AC-4",
+          "AC-6",
+          "CM-5",
+          "SA-9"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "manual_process"
+        ],
+        "implementation_notes": "Applies to ClientCertificateConfig.ClientCertificateCallbackArn, ServerCertificateConfig.OcspLambdaArn and authorizer functions. Prefer same-account ARNs. In AWS::Lambda::Permission use Principal iot.amazonaws.com with SourceAccount and, where supported for that integration, SourceArn. Fail closed on errors and restrict lambda:UpdateFunctionCode to the deployment pipeline."
+      },
+      {
+        "control_id": "IOTDC.12",
+        "title": "Restrict domain configuration administration",
+        "category": "least_privilege_iam",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Only the approved deployment role and break-glass role may create, update or delete domain configurations.",
+        "rationale": "No verified IAM condition key covers TLS policy, authentication type or status, so limiting who can call these APIs and gating that pipeline is the preventive control.",
+        "nist_800_53": [
+          "AC-2",
+          "AC-3",
+          "AC-6",
+          "AC-6(1)",
+          "CM-5"
+        ],
+        "enforcement": [
+          "preventive_scp",
+          "manual_process"
+        ],
+        "implementation_notes": "The SCP allows changes only from role/IoTPlatformDeploy* and role/BreakGlass*; rename to your roles and protect those names from unauthorized creation or assumption. Run cfn-guard in that pipeline. In identity policies, scope Update, Delete and Describe to arn:aws:iot:<region>:<account>:domainconfiguration/<name>/*."
+      },
+      {
+        "control_id": "IOTDC.13",
+        "title": "Least-privilege device authorization",
+        "category": "least_privilege_iam",
+        "status": "enforced",
+        "severity": "critical",
+        "requirement": "IoT policies, authorizer-returned policies and SigV4 IAM policies used through the domain must not grant wildcard actions or resources and must bind each device to its own identity.",
+        "rationale": "An over-broad policy lets one compromised device impersonate others or read and publish across the fleet.",
+        "nist_800_53": [
+          "AC-3",
+          "AC-4",
+          "AC-6",
+          "IA-3"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Scope iot:Connect to client IDs and iot:Publish, iot:Subscribe and iot:Receive to device-specific topics using policy variables such as iot:Connection.Thing.ThingName. Audit with the Device Defender check IOT_POLICY_OVERLY_PERMISSIVE_CHECK."
+      },
+      {
+        "control_id": "IOTDC.14",
+        "title": "Private connectivity and endpoint segmentation",
+        "category": "private_connectivity",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "VPC-hosted and privately connected clients must reach IoT Core through interface VPC endpoints whose security groups allow only approved sources and ports.",
+        "rationale": "PrivateLink keeps traffic off the public internet, and security groups limit who can use the endpoint because IoT Core does not support endpoint policies.",
+        "nist_800_53": [
+          "SC-7",
+          "SC-7(4)",
+          "AC-4",
+          "AC-17",
+          "SC-7(5)"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "manual_process"
+        ],
+        "implementation_notes": "Create com.amazonaws.<region>.iot.data for device traffic and com.amazonaws.<region>.iot.api for the control plane. Custom domains need Route 53 private hosted zone records pointing to the data endpoint. Allow only the required ports (for example 8883 or 443) from device subnets. The credential provider does not support custom domains over VPC endpoints. Scope the managed rule to VPCs that host IoT clients."
+      },
+      {
+        "control_id": "IOTDC.15",
+        "title": "No unapproved internet access",
+        "category": "no_internet_access",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Private-only workloads must deny connections that do not arrive through approved VPC paths, and internet-connected fleets must have a documented, approved exception.",
+        "rationale": "The resource has no switch to disable public reachability. Private DNS alone does not stop a client from using the public path, so authorization must enforce the restriction.",
+        "nist_800_53": [
+          "SC-7",
+          "SC-7(5)",
+          "AC-4",
+          "AC-17"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "In device authorization policies (including authorizer output), constrain access with aws:SourceVpce, aws:SourceVpc or aws:VpcSourceIp. Verify syntax and behavior for each protocol and authentication type, and test that a public-path connection is refused. Apply the same restriction to every policy attached to the principal, since another Allow without it reopens access. Residual risk: the TLS listener remains reachable."
+      },
+      {
+        "control_id": "IOTDC.16",
+        "title": "Resource policy and public sharing",
+        "category": "public_access_block",
+        "status": "not_applicable",
+        "severity": "low",
+        "requirement": "No public resource policy, ACL, snapshot or external sharing may exist for a domain configuration.",
+        "rationale": "No resource-based policy, ACL, snapshot or sharing mechanism was identified for this resource in its schema or IAM actions. Internet reachability is handled by IOTDC.15, and referenced function policies by IOTDC.11.",
+        "nist_800_53": [
+          "AC-3",
+          "AC-6",
+          "AC-21",
+          "SC-7"
+        ],
+        "enforcement": [],
+        "implementation_notes": "Reassess if AWS adds resource-based policies or sharing for domain configurations."
+      },
+      {
+        "control_id": "IOTDC.17",
+        "title": "Organization-owned domain names",
+        "category": "cross_account_and_org_boundary",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Custom domain names must belong to approved organization-owned DNS zones, wildcard certificates must be approved, and DNS records must be removed when a domain is retired.",
+        "rationale": "Unapproved domains bypass DNS and certificate governance. A registered wildcard certificate can block other accounts in the Region from creating overlapping custom domains.",
+        "nist_800_53": [
+          "AC-4",
+          "CM-7",
+          "CM-8",
+          "SC-20",
+          "SA-9"
+        ],
+        "enforcement": [
+          "preventive_scp",
+          "proactive_cfn_guard",
+          "manual_process"
+        ],
+        "implementation_notes": "The SCP uses iot:DomainName on CreateDomainConfiguration and ignores AWS-managed configurations that carry no domain name. Replace *.iot.example.com. DomainName forces replacement on update. Assign wildcard domains centrally to one account per Region."
+      },
+      {
+        "control_id": "IOTDC.18",
+        "title": "CloudTrail audit coverage",
+        "category": "logging_and_monitoring",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "A multi-Region, integrity-validated CloudTrail trail must record IoT management events, and changes to domain configurations must be alerted on.",
+        "rationale": "Changes to TLS, authentication or domain status affect every connecting device and must be attributable.",
+        "nist_800_53": [
+          "AU-2",
+          "AU-3",
+          "AU-6",
+          "AU-9",
+          "AU-12",
+          "SI-4"
+        ],
+        "enforcement": [
+          "detective_config_rule",
+          "manual_process"
+        ],
+        "implementation_notes": "Alert through EventBridge on CreateDomainConfiguration, UpdateDomainConfiguration and DeleteDomainConfiguration (eventSource iot.amazonaws.com). Enable log file validation and protect the log bucket. Check which IoT data event resource types CloudTrail currently offers and enable those that apply."
+      },
+      {
+        "control_id": "IOTDC.19",
+        "title": "IoT service logs and connection monitoring",
+        "category": "logging_and_monitoring",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "IoT Core v2 logging must be enabled, logs retained for at least 365 days and encrypted with a CMK, and authentication failures and certificate problems alarmed.",
+        "rationale": "Connection and authentication failures are visible mainly in service logs and metrics.",
+        "nist_800_53": [
+          "AU-2",
+          "AU-3",
+          "AU-6",
+          "AU-9",
+          "AU-11",
+          "AU-12",
+          "SI-4"
+        ],
+        "enforcement": [
+          "preventive_scp",
+          "detective_config_rule",
+          "manual_process"
+        ],
+        "implementation_notes": "Configure AWS::IoT::Logging or SetV2LoggingOptions at WARN or INFO with a dedicated role. Encrypt and set retention on the AWSIotLogsV2 log group. Alarm on AWS/IoT Connect.AuthError and Connect.ClientError and on invalid server certificate status. The SCP limits logging changes to platform roles. Verify action, log group and metric names against current documentation."
+      },
+      {
+        "control_id": "IOTDC.20",
+        "title": "Device Defender and threat detection",
+        "category": "threat_detection",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Enable scheduled AWS IoT Device Defender audits and behavior detection, with findings routed to security operations.",
+        "rationale": "Shared or revoked certificates, conflicting client IDs and abnormal device behavior are not visible from the domain configuration.",
+        "nist_800_53": [
+          "SI-4",
+          "IR-4",
+          "IR-5",
+          "RA-5",
+          "CA-7"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Enable checks such as DEVICE_CERTIFICATE_SHARED_CHECK, REVOKED_DEVICE_CERTIFICATE_STILL_ACTIVE_CHECK, CONFLICTING_CLIENT_IDS_CHECK and LOGGING_DISABLED_CHECK, plus Detect security profiles. Enable GuardDuty for account-level API activity; no IoT Core-specific GuardDuty protection plan is known. Verify current Device Defender availability."
+      },
+      {
+        "control_id": "IOTDC.21",
+        "title": "Harden default and unused endpoints",
+        "category": "configuration_hardening",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "AWS-managed default domain configurations must meet the same TLS and authentication standard, and unused configurations must be disabled or removed.",
+        "rationale": "Hardening only custom domains leaves the account's default endpoints as an alternative way in.",
+        "nist_800_53": [
+          "CM-2",
+          "CM-6",
+          "CM-7",
+          "SC-7",
+          "CA-7"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Inventory with ListDomainConfigurations in every Region, including entries such as iot:Data-ATS that CloudFormation did not create. Update TlsConfig through UpdateDomainConfiguration and set DomainConfigurationStatus DISABLED where supported and unused; verify support for default endpoints and test device dependencies first. ServiceType must be DATA, the only type documented as currently supported."
+      },
+      {
+        "control_id": "IOTDC.22",
+        "title": "Deletion protection",
+        "category": "deletion_protection",
+        "status": "enforced",
+        "severity": "high",
+        "requirement": "Production domain configurations must be tagged protected=true, retained on stack deletion and deletable only by the break-glass role.",
+        "rationale": "Deleting a production domain can disconnect an entire fleet, and no native deletion protection property was found.",
+        "nist_800_53": [
+          "CM-3",
+          "CM-5",
+          "CP-10",
+          "SI-12"
+        ],
+        "enforcement": [
+          "preventive_scp",
+          "proactive_cfn_guard"
+        ],
+        "implementation_notes": "Set DeletionPolicy Retain; consider UpdateReplacePolicy Retain. The SCP denies deletion and changes to the protected tag, so verify that iot:TagResource and iot:UntagResource honor resource tags for this resource type. A CloudFormation replacement cannot clean up the old protected resource without break-glass. Disabling is limited only by IOTDC.12."
+      },
+      {
+        "control_id": "IOTDC.23",
+        "title": "Recoverability and regional failover",
+        "category": "resilience_and_backup",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "Domain configurations and dependencies must be defined as version-controlled infrastructure code, and critical fleets must have a tested failover plan.",
+        "rationale": "There is no backup of this resource; recovery depends on recreating it with its certificate, authorizer and DNS records.",
+        "nist_800_53": [
+          "CP-2",
+          "CP-6",
+          "CP-9",
+          "CP-10",
+          "CM-2"
+        ],
+        "enforcement": [
+          "manual_process"
+        ],
+        "implementation_notes": "Pre-provision the configuration, a Regional ACM certificate, authorizers, IoT policies and device identities in an approved secondary Region. Use Route 53 failover records and test device reconnection periodically. Run drift detection."
+      },
+      {
+        "control_id": "IOTDC.24",
+        "title": "Required tags and inventory",
+        "category": "tagging_and_inventory",
+        "status": "enforced",
+        "severity": "low",
+        "requirement": "Domain configurations must carry owner and data-classification tags.",
+        "rationale": "Ownership and classification drive incident response, exception handling and inventory.",
+        "nist_800_53": [
+          "CM-8",
+          "PM-5",
+          "RA-2"
+        ],
+        "enforcement": [
+          "preventive_scp",
+          "detective_config_rule",
+          "proactive_cfn_guard"
+        ],
+        "implementation_notes": "Set the Tags property. The SCP uses aws:RequestTag on CreateDomainConfiguration. Verify that your CloudFormation deployment passes tags at creation before enforcing organization-wide."
+      },
+      {
+        "control_id": "IOTDC.25",
+        "title": "Approved Regions only",
+        "category": "region_and_data_residency",
+        "status": "enforced",
+        "severity": "medium",
+        "requirement": "Domain configurations may be created or updated only in approved Regions.",
+        "rationale": "Device connections and their data must stay within approved jurisdictions.",
+        "nist_800_53": [
+          "SA-9(5)",
+          "AC-4",
+          "CM-7"
+        ],
+        "enforcement": [
+          "preventive_scp"
+        ],
+        "implementation_notes": "The SCP uses aws:RequestedRegion; replace the us-east-1 and us-west-2 placeholders. Deletion is not Region-restricted, so stray resources can be cleaned up."
+      }
+    ],
+    "scp_policy_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"DomainConfigChangesOnlyByPlatformRoles\",\"Effect\":\"Deny\",\"Action\":[\"iot:CreateDomainConfiguration\",\"iot:UpdateDomainConfiguration\",\"iot:DeleteDomainConfiguration\"],\"Resource\":\"*\",\"Condition\":{\"ArnNotLike\":{\"aws:PrincipalArn\":[\"arn:aws:iam::*:role/IoTPlatformDeploy*\",\"arn:aws:iam::*:role/BreakGlass*\"]}}},{\"Sid\":\"DenyUnapprovedCustomDomainNames\",\"Effect\":\"Deny\",\"Action\":\"iot:CreateDomainConfiguration\",\"Resource\":\"*\",\"Condition\":{\"Null\":{\"iot:DomainName\":\"false\"},\"StringNotLike\":{\"iot:DomainName\":\"*.iot.example.com\"}}},{\"Sid\":\"RequireOwnerTag\",\"Effect\":\"Deny\",\"Action\":\"iot:CreateDomainConfiguration\",\"Resource\":\"*\",\"Condition\":{\"Null\":{\"aws:RequestTag/owner\":\"true\"}}},{\"Sid\":\"RequireDataClassificationTag\",\"Effect\":\"Deny\",\"Action\":\"iot:CreateDomainConfiguration\",\"Resource\":\"*\",\"Condition\":{\"Null\":{\"aws:RequestTag/data-classification\":\"true\"}}},{\"Sid\":\"DenyUnapprovedRegions\",\"Effect\":\"Deny\",\"Action\":[\"iot:CreateDomainConfiguration\",\"iot:UpdateDomainConfiguration\"],\"Resource\":\"*\",\"Condition\":{\"StringNotEquals\":{\"aws:RequestedRegion\":[\"us-east-1\",\"us-west-2\"]}}},{\"Sid\":\"DenyDeleteProtectedDomainConfig\",\"Effect\":\"Deny\",\"Action\":\"iot:DeleteDomainConfiguration\",\"Resource\":\"arn:*:iot:*:*:domainconfiguration/*\",\"Condition\":{\"StringEquals\":{\"aws:ResourceTag/protected\":\"true\"},\"ArnNotLike\":{\"aws:PrincipalArn\":\"arn:aws:iam::*:role/BreakGlass*\"}}},{\"Sid\":\"ProtectDeletionTag\",\"Effect\":\"Deny\",\"Action\":[\"iot:TagResource\",\"iot:UntagResource\"],\"Resource\":\"arn:*:iot:*:*:domainconfiguration/*\",\"Condition\":{\"StringEquals\":{\"aws:ResourceTag/protected\":\"true\"},\"ForAnyValue:StringEquals\":{\"aws:TagKeys\":\"protected\"},\"ArnNotLike\":{\"aws:PrincipalArn\":\"arn:aws:iam::*:role/BreakGlass*\"}}},{\"Sid\":\"ProtectIotLogging\",\"Effect\":\"Deny\",\"Action\":[\"iot:SetLoggingOptions\",\"iot:SetV2LoggingOptions\",\"iot:SetV2LoggingLevel\",\"iot:DeleteV2LoggingLevel\"],\"Resource\":\"*\",\"Condition\":{\"ArnNotLike\":{\"aws:PrincipalArn\":[\"arn:aws:iam::*:role/IoTPlatformDeploy*\",\"arn:aws:iam::*:role/BreakGlass*\"]}}}]}",
+    "config_rules": [
+      {
+        "name": "iotdc-approved-tls-policy",
+        "description": "Domain configuration uses an approved TLS security policy. Verify that Config records this resource type and the property paths.",
+        "control_ids": [
+          "IOTDC.01"
+        ],
+        "source": "CUSTOM_POLICY",
+        "managed_rule_identifier": "",
+        "guard_policy": "rule iotdc_approved_tls_policy when resourceType == 'AWS::IoT::DomainConfiguration' {\n  configuration.TlsConfig.SecurityPolicy IN ['IoTSecurityPolicy_TLS13_1_3_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_10', 'IoTSecurityPolicy_TLS12_1_2_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_01']\n  << Set an approved TLS 1.2 or higher security policy >>\n}",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-acm-certificate-expiration",
+        "description": "ACM certificates, including IoT server certificates, are not close to expiry.",
+        "control_ids": [
+          "IOTDC.02"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "ACM_CERTIFICATE_EXPIRATION_CHECK",
+        "guard_policy": "",
+        "input_parameters_json": "{\"daysToExpiration\":\"30\"}"
+      },
+      {
+        "name": "iotdc-kms-key-rotation",
+        "description": "Customer managed symmetric KMS keys have automatic rotation enabled.",
+        "control_ids": [
+          "IOTDC.07"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "CMK_BACKING_KEY_ROTATION_ENABLED",
+        "guard_policy": "",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-strong-authentication",
+        "description": "Domain configuration sets an approved authentication type and an explicit application protocol. Verify that Config records this resource type.",
+        "control_ids": [
+          "IOTDC.09"
+        ],
+        "source": "CUSTOM_POLICY",
+        "managed_rule_identifier": "",
+        "guard_policy": "rule iotdc_strong_authentication when resourceType == 'AWS::IoT::DomainConfiguration' {\n  configuration.AuthenticationType IN ['AWS_X509', 'AWS_SIGV4', 'CUSTOM_AUTH_X509'] << Use an approved authentication type >>\n  configuration.ApplicationProtocol IN ['SECURE_MQTT', 'MQTT_WSS', 'HTTPS'] << Set an explicit application protocol >>\n}",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-authorizer-override-disabled",
+        "description": "Custom authentication has a pinned default authorizer with override disabled. Verify that Config records this resource type.",
+        "control_ids": [
+          "IOTDC.10"
+        ],
+        "source": "CUSTOM_POLICY",
+        "managed_rule_identifier": "",
+        "guard_policy": "rule iotdc_authorizer_override_disabled when resourceType == 'AWS::IoT::DomainConfiguration' {\n  when configuration.AuthorizerConfig exists or\n       configuration.AuthenticationType IN ['CUSTOM_AUTH', 'CUSTOM_AUTH_X509'] {\n    configuration.AuthorizerConfig.DefaultAuthorizerName exists << Set a default authorizer >>\n    configuration.AuthorizerConfig.AllowAuthorizerOverride == false << Disable authorizer override >>\n  }\n}",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-lambda-not-public",
+        "description": "Lambda functions, including IoT authorizer, callback and OCSP functions, do not allow public access.",
+        "control_ids": [
+          "IOTDC.11"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "LAMBDA_FUNCTION_PUBLIC_ACCESS_PROHIBITED",
+        "guard_policy": "",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-iot-data-vpc-endpoint",
+        "description": "VPCs have an IoT data plane interface endpoint. Scope to VPCs hosting IoT clients.",
+        "control_ids": [
+          "IOTDC.14"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "SERVICE_VPC_ENDPOINT_ENABLED",
+        "guard_policy": "",
+        "input_parameters_json": "{\"serviceName\":\"iot.data\"}"
+      },
+      {
+        "name": "iotdc-multi-region-cloudtrail",
+        "description": "A multi-Region CloudTrail trail is enabled.",
+        "control_ids": [
+          "IOTDC.18"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "MULTI_REGION_CLOUD_TRAIL_ENABLED",
+        "guard_policy": "",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-cloudtrail-log-validation",
+        "description": "CloudTrail log file validation is enabled.",
+        "control_ids": [
+          "IOTDC.18"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "CLOUD_TRAIL_LOG_FILE_VALIDATION_ENABLED",
+        "guard_policy": "",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-log-group-retention",
+        "description": "The IoT service log group retains logs for at least 365 days.",
+        "control_ids": [
+          "IOTDC.19"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "CW_LOGGROUP_RETENTION_PERIOD_CHECK",
+        "guard_policy": "",
+        "input_parameters_json": "{\"LogGroupNames\":\"AWSIotLogsV2\",\"MinRetentionTime\":\"365\"}"
+      },
+      {
+        "name": "iotdc-log-group-encrypted",
+        "description": "CloudWatch log groups, including IoT service logs, are encrypted with a KMS key.",
+        "control_ids": [
+          "IOTDC.19"
+        ],
+        "source": "AWS_MANAGED",
+        "managed_rule_identifier": "CLOUDWATCH_LOG_GROUP_ENCRYPTED",
+        "guard_policy": "",
+        "input_parameters_json": "{}"
+      },
+      {
+        "name": "iotdc-required-tags",
+        "description": "Domain configuration has owner and data-classification tags. Verify that Config records this resource type and the tag path.",
+        "control_ids": [
+          "IOTDC.24"
+        ],
+        "source": "CUSTOM_POLICY",
+        "managed_rule_identifier": "",
+        "guard_policy": "rule iotdc_required_tags when resourceType == 'AWS::IoT::DomainConfiguration' {\n  some configuration.Tags[*].Key == 'owner' << Add the owner tag >>\n  some configuration.Tags[*].Key == 'data-classification' << Add the data-classification tag >>\n}",
+        "input_parameters_json": "{}"
+      }
+    ],
+    "cfn_guard_rules": "let resources = Resources.*[ Type == 'AWS::IoT::DomainConfiguration' ]\n\nlet custom_domains = Resources.*[\n  Type == 'AWS::IoT::DomainConfiguration'\n  Properties.DomainName exists\n]\n\nlet authorizer_domains = Resources.*[\n  Type == 'AWS::IoT::DomainConfiguration'\n  Properties.AuthorizerConfig exists or\n  Properties.AuthenticationType IN ['CUSTOM_AUTH', 'CUSTOM_AUTH_X509']\n]\n\nlet protected_domains = Resources.*[\n  Type == 'AWS::IoT::DomainConfiguration'\n  Properties.Tags[ Key == 'protected'\n                   Value == 'true' ] !empty\n]\n\nrule IOTDC_01 when %resources !empty {\n  %resources.Properties.TlsConfig.SecurityPolicy IN ['IoTSecurityPolicy_TLS13_1_3_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_10', 'IoTSecurityPolicy_TLS12_1_2_2022_10', 'IoTSecurityPolicy_TLS13_1_2_2022_01']\n  << IOTDC.01: set TlsConfig.SecurityPolicy to an approved TLS 1.2 or higher policy >>\n}\n\nrule IOTDC_02 when %custom_domains !empty {\n  %custom_domains.Properties.ServerCertificateArns !empty\n  << IOTDC.02: custom domains must reference an ACM server certificate >>\n}\n\nrule IOTDC_09 when %resources !empty {\n  %resources.Properties.AuthenticationType IN ['AWS_X509', 'AWS_SIGV4', 'CUSTOM_AUTH_X509']\n  << IOTDC.09: set AuthenticationType to an approved value >>\n  %resources.Properties.ApplicationProtocol IN ['SECURE_MQTT', 'MQTT_WSS', 'HTTPS']\n  << IOTDC.09: set an explicit ApplicationProtocol >>\n}\n\nrule IOTDC_10 when %authorizer_domains !empty {\n  %authorizer_domains.Properties.AuthorizerConfig.DefaultAuthorizerName exists\n  << IOTDC.10: set a default authorizer >>\n  %authorizer_domains.Properties.AuthorizerConfig.AllowAuthorizerOverride == false\n  << IOTDC.10: set AllowAuthorizerOverride to false >>\n}\n\nrule IOTDC_17 when %custom_domains !empty {\n  %custom_domains.Properties.DomainName == /\\.iot\\.example\\.com$/\n  << IOTDC.17: DomainName must be in an approved organization DNS zone >>\n}\n\nrule IOTDC_22 when %protected_domains !empty {\n  %protected_domains.DeletionPolicy == 'Retain'\n  << IOTDC.22: protected domain configurations must set DeletionPolicy Retain >>\n}\n\nrule IOTDC_24 when %resources !empty {\n  %resources {\n    some Properties.Tags[*].Key == 'owner' << IOTDC.24: add the owner tag >>\n    some Properties.Tags[*].Key == 'data-classification' << IOTDC.24: add the data-classification tag >>\n  }\n}",
+    "references": [
+      "https://aws.amazon.com/about-aws/whats-new/2026/12/aws-iot-core-p384-custom-domain/",
+      "https://docs.aws.amazon.com/iot/latest/developerguide/iot-custom-endpoints-configurable-custom.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iot-domainconfiguration.html",
+      "https://docs.aws.amazon.com/iot/latest/apireference/API_CreateDomainConfiguration.html",
+      "https://docs.aws.amazon.com/iot/latest/developerguide/iot-endpoints-tls-config.html",
+      "https://aws.amazon.com/blogs/iot/introducing-tls-1-3-support-in-aws-iot-core/",
+      "https://docs.aws.amazon.com/iot/latest/developerguide/IoTCore-VPC.html",
+      "https://docs.aws.amazon.com/iot/latest/developerguide/iot-custom-endpoints-configurable-aws.html",
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_iot.html",
+      "https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsiot.html",
+      "https://docs.aws.amazon.com/securityhub/latest/userguide/iot-controls.html",
+      "https://docs.aws.amazon.com/config/latest/developerguide/managing-rules-by-region-availability.html"
+    ]
+  }
+}

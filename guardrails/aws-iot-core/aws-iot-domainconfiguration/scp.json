@@ -1,0 +1,129 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DomainConfigChangesOnlyByPlatformRoles",
+      "Effect": "Deny",
+      "Action": [
+        "iot:CreateDomainConfiguration",
+        "iot:UpdateDomainConfiguration",
+        "iot:DeleteDomainConfiguration"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/IoTPlatformDeploy*",
+            "arn:aws:iam::*:role/BreakGlass*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyUnapprovedCustomDomainNames",
+      "Effect": "Deny",
+      "Action": "iot:CreateDomainConfiguration",
+      "Resource": "*",
+      "Condition": {
+        "Null": {
+          "iot:DomainName": "false"
+        },
+        "StringNotLike": {
+          "iot:DomainName": "*.iot.example.com"
+        }
+      }
+    },
+    {
+      "Sid": "RequireOwnerTag",
+      "Effect": "Deny",
+      "Action": "iot:CreateDomainConfiguration",
+      "Resource": "*",
+      "Condition": {
+        "Null": {
+          "aws:RequestTag/owner": "true"
+        }
+      }
+    },
+    {
+      "Sid": "RequireDataClassificationTag",
+      "Effect": "Deny",
+      "Action": "iot:CreateDomainConfiguration",
+      "Resource": "*",
+      "Condition": {
+        "Null": {
+          "aws:RequestTag/data-classification": "true"
+        }
+      }
+    },
+    {
+      "Sid": "DenyUnapprovedRegions",
+      "Effect": "Deny",
+      "Action": [
+        "iot:CreateDomainConfiguration",
+        "iot:UpdateDomainConfiguration"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": [
+            "us-east-1",
+            "us-west-2"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyDeleteProtectedDomainConfig",
+      "Effect": "Deny",
+      "Action": "iot:DeleteDomainConfiguration",
+      "Resource": "arn:*:iot:*:*:domainconfiguration/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/protected": "true"
+        },
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/BreakGlass*"
+        }
+      }
+    },
+    {
+      "Sid": "ProtectDeletionTag",
+      "Effect": "Deny",
+      "Action": [
+        "iot:TagResource",
+        "iot:UntagResource"
+      ],
+      "Resource": "arn:*:iot:*:*:domainconfiguration/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/protected": "true"
+        },
+        "ForAnyValue:StringEquals": {
+          "aws:TagKeys": "protected"
+        },
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/BreakGlass*"
+        }
+      }
+    },
+    {
+      "Sid": "ProtectIotLogging",
+      "Effect": "Deny",
+      "Action": [
+        "iot:SetLoggingOptions",
+        "iot:SetV2LoggingOptions",
+        "iot:SetV2LoggingLevel",
+        "iot:DeleteV2LoggingLevel"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/IoTPlatformDeploy*",
+            "arn:aws:iam::*:role/BreakGlass*"
+          ]
+        }
+      }
+    }
+  ]
+}

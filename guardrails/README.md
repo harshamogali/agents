@@ -6,4 +6,4 @@ mapping every control to NIST SP 800-53 Rev. 5.
 
 | Service | Resources |
 |---|---|
-| _none yet_ | |
+| [AWS IoT Core](aws-iot-core/README.md) | 1 |
