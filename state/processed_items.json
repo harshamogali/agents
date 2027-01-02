@@ -1,5 +1,12 @@
 {
   "items": {
+    "c235b3acfbb13d3fc398c6a0a8a26a5a056689bd": {
+      "title": "Amazon Connect Customer now supports proficiency levels from 0 to 10",
+      "status": "skipped",
+      "detail": "other: This expands the agent proficiency scale from 1-5 to 0-10 for routing, a functional enhancement. It adds no new resource type and does not change encryption, networking, access, identity or logging.",
+      "outputs": [],
+      "processed_at": "2027-01-02T14:10:33+00:00"
+    },
     "947806933099818edb47adca5e3a3ef53d455f8b": {
       "title": "AWS Quick brings Flows automation, research, upgraded agents, and a new web experience to AWS GovCloud (US-West)",
       "status": "skipped",
